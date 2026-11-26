@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot MSTR · Simulador</title>
+<meta name="theme-color" content="#141517">
+<style>
+:root{--bg:#141517;--card:#1d1f22;--ink:#eceef0;--mut:#8b9096;--line:#2c2f33;--acc:#ff4f00;--up:#22c55e;--dn:#ef4444}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:auto}
+header{padding:18px 16px 6px}
+h1{margin:0;font-size:24px;line-height:1.1}
+h2{margin:0 0 10px;font-size:16px}
+.sub{color:var(--mut);font-size:13px}
+.tabs{display:flex;gap:8px;padding:12px 16px}
+.tabs button{flex:1}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px system-ui,sans-serif;padding:0 14px;cursor:pointer}
+button.on,button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5}
+section{padding:0 16px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:13px;color:var(--mut)}
+input[type=number],input[type=text]{width:100%;min-height:44px;font-size:16px;border-radius:8px;border:1px solid var(--line);background:#0f1012;color:var(--ink);padding:0 10px;margin-top:4px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;grid-column:1/-1;font-size:14px;color:var(--ink)}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:#0f1012;border-radius:10px;padding:10px}
+.kpi .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .l{font-size:12px;color:var(--mut)}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+#chart{width:100%;height:190px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.msg{font-size:13px;color:var(--mut);margin:8px 0 0}
+.err{color:var(--dn)}
+.dots{display:flex;gap:3px;margin:10px 0}
+.dots i{flex:1;height:26px;border-radius:2px;max-width:14px}
+.log{font:12px/1.5 ui-monospace,Menlo,monospace;max-height:240px;overflow:auto;white-space:pre-wrap;color:var(--mut)}
+.big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row button{flex:1}
+.hide{display:none}
+.st{padding:10px;border-radius:10px;background:#0f1012;margin-top:10px;font-size:14px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head><body><main>
+<header><h1>Bot MSTR · Simulador</h1>
+<div class="sub">Long en perps MSTR-USDC (Hyperliquid · trade[XYZ]). Sin claves ni dinero real: solo lee precios públicos.</div></header>
+
+<div class="tabs"><button id="tBt" class="on">Backtest</button><button id="tLv">En vivo (papel)</button></div>
+
+<section>
+<div class="card"><h2>Reglas</h2>
+<div class="grid">
+<div><label for="cap">Capital total (USDC)</label><input id="cap" type="number" value="100" step="1"></div>
+<div><label for="mar">Margen por operación</label><input id="mar" type="number" value="10" step="1"></div>
+<div><label for="lev">Apalancamiento</label><input id="lev" type="number" value="5" step="1" min="1" max="10"></div>
+<div><label for="reds">Velas rojas seguidas</label><input id="reds" type="number" value="3" step="1" min="1"></div>
+<div><label for="s0">Stop inicial (% del valor)</label><input id="s0" type="number" value="3" step="0.5" min="0"></div>
+<div><label for="tr">Trailing (% del máximo)</label><input id="tr" type="number" value="10" step="1" min="1"></div>
+<div><label for="fee">Comisión por lado (%)</label><input id="fee" type="number" value="0.09" step="0.01" min="0"></div>
+<div><label for="slip">Deslizamiento backtest (%)</label><input id="slip" type="number" value="0.02" step="0.01" min="0"></div>
+<div><label for="coin">Mercado</label><input id="coin" type="text" value="xyz:MSTR"></div>
+<label class="chk"><input id="above" type="checkbox" checked> La verde debe cerrar por encima de la apertura de la última roja</label>
+<label class="chk"><input id="rth" type="checkbox"> Solo en horario de bolsa EE. UU. (15:30–22:00 España)</label>
+</div>
+<p class="msg">Stop inicial 0 = cerrar en cuanto la posición pierda algo. Con 5x, un 10% del valor ≈ un 2% del precio.</p>
+</div>
+
+<div id="vBt">
+<div class="card"><div class="row"><button id="run" class="pri">Ejecutar backtest</button></div>
+<p class="msg" id="btMsg">Descarga las últimas ~3,5 días de velas de 1 minuto (máximo que da la API) y simula las reglas.</p></div>
+<div id="btOut" class="hide">
+<div class="card"><h2>Resultado</h2><div class="kpis" id="kpis"></div>
+<svg id="chart"></svg><p class="msg" id="period"></p></div>
+<div class="card"><h2>Comparar nº de velas rojas</h2><div class="scroll"><table id="cmp"></table></div></div>
+<div class="card"><h2>Últimas operaciones</h2><div class="scroll"><table id="trades"></table></div></div>
+</div>
+</div>
+
+<div id="vLv" class="hide">
+<div class="card">
+<div class="row" style="justify-content:space-between"><div><div class="sub">Precio MSTR</div><div class="big" id="px">—</div></div>
+<div style="text-align:right"><div class="sub">Saldo simulado</div><div class="big" id="bal">—</div></div></div>
+<div class="dots" id="dots"></div>
+<div class="st" id="state">Parado.</div>
+<div class="row" style="margin-top:12px"><button id="go" class="pri">Arrancar</button><button id="stop" disabled>Parar</button><button id="reset">Reiniciar saldo</button></div>
+<p class="msg">Revisa el precio cada segundo y las velas cada 5 s. Mantén la pantalla encendida: Android pausa la página si se apaga.</p>
+</div>
+<div class="card"><h2>Registro</h2><div class="log" id="log"></div></div>
+</div>
+</section>
+</main>
+<script>
+{
+const API='https://api.hyperliquid.xyz/info';
+const $=id=>document.getElementById(id);
+const F=['cap','mar','lev','reds','s0','tr','fee','slip','coin','above','rth'];
+try{const s=JSON.parse(localStorage.getItem('mstrbot')||'{}');for(const k of F)if(k in s){const e=$(k);if(e.type==='checkbox')e.checked=s[k];else e.value=s[k]}}catch(e){}
+function save(){try{const s={};for(const k of F){const e=$(k);s[k]=e.type==='checkbox'?e.checked:e.value}localStorage.setItem('mstrbot',JSON.stringify(s))}catch(e){}}
+for(const k of F)$(k).addEventListener('change',save);
+const P=()=>({coin:$('coin').value.trim(),cap:+$('cap').value,mar:+$('mar').value,lev:+$('lev').value,reds:Math.max(1,+$('reds').value|0),above:$('above').checked,rth:$('rth').checked,s0:+$('s0').value/100,tr:+$('tr').value/100,fee:+$('fee').value/100,slip:+$('slip').value/100});
+
+async function api(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function candles(coin,mins){const now=Date.now();const d=await api({type:'candleSnapshot',req:{coin,interval:'1m',startTime:now-mins*60000,endTime:now}});if(!Array.isArray(d)||!d.length)throw new Error('sin velas para '+coin);return d.map(k=>({t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c})).sort((a,b)=>a.t-b.t)}
+
+const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour12:false,weekday:'short',hour:'2-digit',minute:'2-digit'});
+function rth(t){const p={};for(const x of ny.formatToParts(new Date(t)))p[x.type]=x.value;if(p.weekday==='Sat'||p.weekday==='Sun')return false;const m=(+p.hour%24)*60+(+p.minute);return m>=570&&m<960}
+
+// señal: la vela i cerró verde tras >= reds velas rojas seguidas
+function signal(cs,i,p){const g=cs[i];if(!(g.c>g.o))return false;
+ for(let k=1;k<=p.reds;k++){const r=cs[i-k];if(!r||!(r.c<r.o))return false}
+ if(p.above&&!(g.c>cs[i-1].o))return false;
+ if(p.rth&&!rth(g.t+60000))return false;return true}
+
+// posición: valor = margen + PnL no realizado
+function openPos(p,px,t){const e=px*(1+p.slip),q=p.mar*p.lev/e;return{e,q,t,peak:p.mar,feeIn:p.mar*p.lev*p.fee}}
+const val=(pos,p,px)=>p.mar+pos.q*(px-pos.e);
+const stopV=(pos,p)=>Math.max(p.mar*(1-p.s0),pos.peak*(1-p.tr));
+const pxAt=(pos,p,v)=>pos.e+(v-p.mar)/pos.q;
+function closePos(pos,p,px,t,why){const x=px*(1-p.slip);const gross=Math.max(-p.mar,pos.q*(x-pos.e));const feeOut=pos.q*x*p.fee;return{t0:pos.t,t1:t,e:pos.e,x,pnl:gross-pos.feeIn-feeOut,fees:pos.feeIn+feeOut,best:(pos.peak-p.mar)/p.mar,why}}
+
+function backtest(cs,p){let bal=p.cap,pos=null,fees=0,peakBal=bal,dd=0;const tr=[],eq=[{t:cs[0].t,v:bal}];
+ for(let i=0;i<cs.length;i++){const k=cs[i];
+  if(pos){let sp=pxAt(pos,p,stopV(pos,p)),out=null;
+   if(k.l<=sp)out=Math.min(sp,k.o);
+   else{const v=val(pos,p,k.h);if(v>pos.peak)pos.peak=v;sp=pxAt(pos,p,stopV(pos,p));if(k.c<=sp)out=k.c}
+   if(out!==null){const r=closePos(pos,p,out,k.t+60000,pos.peak>p.mar*(1-p.s0)/(1-p.tr)?'trailing':'stop');bal+=r.pnl;fees+=r.fees;tr.push(r);pos=null;eq.push({t:k.t+60000,v:bal});peakBal=Math.max(peakBal,bal);dd=Math.max(dd,(peakBal-bal)/peakBal)}}
+  if(!pos&&i+1<cs.length&&bal>=p.mar&&signal(cs,i,p))pos=openPos(p,cs[i+1].o,cs[i+1].t);
+ }
+ let openPnl=0;if(pos){openPnl=closePos(pos,p,cs[cs.length-1].c,0).pnl}
+ const w=tr.filter(r=>r.pnl>0).length,dur=tr.length?tr.reduce((s,r)=>s+(r.t1-r.t0),0)/tr.length/60000:0;
+ return{bal,tr,eq,fees,dd,w,dur,openPnl,open:!!pos,broke:bal<p.mar}}
+
+const f2=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=n=>(n>0?'+':'')+f2(n);
+const cl=n=>n>0?'pos':n<0?'neg':'';
+const hm=t=>new Date(t).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const kpi=(l,v,c='')=>`<div class="kpi"><div class="v ${c}">${v}</div><div class="l">${l}</div></div>`;
+
+let CS=null;
+$('run').addEventListener('click',async()=>{const p=P();save();const b=$('run');b.disabled=true;$('btMsg').className='msg';$('btMsg').textContent='Descargando velas…';
+ try{CS=await candles(p.coin,5000);render(p)}catch(e){$('btMsg').className='msg err';$('btMsg').textContent='Error: '+e.message+'. Comprueba la conexión o el nombre del mercado.'}
+ b.disabled=false});
+
+function render(p){const r=backtest(CS,p),net=r.bal-p.cap;
+ $('btMsg').textContent=`${CS.length} velas descargadas. Cambia las reglas y vuelve a pulsar para comparar.`;
+ $('kpis').innerHTML=kpi('Operaciones',r.tr.length)+kpi('Ganadoras',r.tr.length?Math.round(r.w/r.tr.length*100)+'%':'—')
+  +kpi('Resultado neto (USDC)',sg(net),cl(net))+kpi('Sobre el capital',sg(net/p.cap*100)+'%',cl(net))
+  +kpi('Comisiones pagadas',f2(r.fees))+kpi('Saldo final',f2(r.bal))+kpi('Máx. caída',f2(r.dd*100)+'%')+kpi('Duración media',f2(r.dur)+' min');
+ $('period').textContent=`Del ${hm(CS[0].t)} al ${hm(CS[CS.length-1].t+60000)}.`+(r.open?` Queda una posición abierta (${sg(r.openPnl)} USDC no realizado).`:'')+(r.broke?' El bot se quedó sin saldo para operar.':'')+' Simulación aproximada con velas de 1 min.';
+ drawEq(r.eq,p.cap);
+ let rows='<tr><th>Rojas</th><th>Ops.</th><th>Ganad.</th><th>Comis.</th><th>Neto</th></tr>';
+ for(let n=1;n<=6;n++){const q=backtest(CS,{...p,reds:n}),nn=q.bal-p.cap;rows+=`<tr${n===p.reds?' style="color:var(--acc)"':''}><td>${n}</td><td>${q.tr.length}</td><td>${q.tr.length?Math.round(q.w/q.tr.length*100)+'%':'—'}</td><td>${f2(q.fees)}</td><td class="${cl(nn)}">${sg(nn)}</td></tr>`}
+ $('cmp').innerHTML=rows;
+ $('trades').innerHTML='<tr><th>Entrada</th><th>Min</th><th>Precio ent.</th><th>Precio sal.</th><th>Máx.</th><th>Neto</th></tr>'+r.tr.slice(-40).reverse().map(t=>`<tr><td>${hm(t.t0)}</td><td>${Math.round((t.t1-t.t0)/60000)}</td><td>${f2(t.e)}</td><td>${f2(t.x)}</td><td>${sg(t.best*100)}%</td><td class="${cl(t.pnl)}">${sg(t.pnl)}</td></tr>`).join('')||'<tr><td>Sin operaciones</td></tr>';
+ $('btOut').classList.remove('hide')}
+
+function drawEq(eq,cap){const s=$('chart'),W=s.clientWidth||320,H=s.clientHeight||190,pad=6;
+ const vs=eq.map(e=>e.v),lo=Math.min(cap,...vs),hi=Math.max(cap,...vs),rg=hi-lo||1,t0=eq[0].t,t1=Math.max(eq[eq.length-1].t,t0+1);
+ const X=t=>pad+(t-t0)/(t1-t0)*(W-2*pad),Y=v=>pad+(hi-v)/rg*(H-2*pad);
+ let d='';eq.forEach((e,i)=>{d+=(i?'L':'M')+X(e.t).toFixed(1)+','+Y(i?eq[i-1].v:e.v).toFixed(1);if(i)d+='L'+X(e.t).toFixed(1)+','+Y(e.v).toFixed(1)});
+ const last=eq[eq.length-1].v;
+ s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ s.innerHTML=`<line x1="0" x2="${W}" y1="${Y(cap)}" y2="${Y(cap)}" stroke="#8b9096" stroke-dasharray="4 4" stroke-width="1"/><path d="${d}" fill="none" stroke="${last>=cap?'#22c55e':'#ef4444'}" stroke-width="2"/><text x="${W-4}" y="${Math.max(12,Y(cap)-4)}" fill="#8b9096" font-size="11" text-anchor="end">capital inicial</text>`}
+new ResizeObserver(()=>{if(CS&&!$('btOut').classList.contains('hide'))render(P())}).observe($('chart'));
+
+// ---- modo en vivo (papel) ----
+const L={bal:null,pos:null,cs:[],last:0,ti:null,tc:null,bid:null,ask:null,wl:null,busy:false};
+try{const b=+localStorage.getItem('mstrbot_bal');if(b>0)L.bal=b}catch(e){}
+function log(s){const el=$('log');el.textContent=new Date().toLocaleTimeString('es-ES')+'  '+s+'\n'+el.textContent.slice(0,8000)}
+function saveBal(){try{localStorage.setItem('mstrbot_bal',String(L.bal))}catch(e){}}
+function showBal(){$('bal').textContent=L.bal==null?'—':f2(L.bal)}
+showBal();
+async function pollPrice(){const p=P();
+ try{const b=await api({type:'l2Book',coin:p.coin});const bid=+b.levels[0][0].px,ask=+b.levels[1][0].px;L.bid=bid;L.ask=ask}
+ catch(e){const c=L.cs[L.cs.length-1];if(c){L.bid=L.ask=c.c}else return}
+ $('px').textContent=f2((L.bid+L.ask)/2);
+ if(L.pos){const q={...p,slip:0},v=val(L.pos,q,L.bid);if(v>L.pos.peak)L.pos.peak=v;const sv=stopV(L.pos,q);
+  if(v<=sv){const r=closePos(L.pos,q,L.bid,Date.now());L.bal+=r.pnl;saveBal();showBal();log(`CIERRE a ${f2(L.bid)} · ${sg(r.pnl)} USDC (máx. ${sg(r.best*100)}%)`);L.pos=null;
+   if(L.bal<p.mar){log('Saldo insuficiente: el bot se detiene.');stopLive()}}
+ }
+ showState(p)}
+async function pollCandles(){const p=P();
+ try{L.cs=await candles(p.coin,40)}catch(e){log('Error velas: '+e.message);return}
+ const now=Date.now(),closed=L.cs.filter(c=>c.t+60000<=now);
+ $('dots').innerHTML=closed.slice(-24).map(c=>`<i style="background:${c.c>c.o?'#22c55e':c.c<c.o?'#ef4444':'#8b9096'}"></i>`).join('');
+ if(!closed.length)return;const i=closed.length-1,k=closed[i];
+ if(!L.last){L.last=k.t;return}
+ if(k.t<=L.last)return;L.last=k.t;
+ if(!L.pos&&L.bal>=p.mar&&signal(closed,i,p)&&L.ask){const q={...p,slip:0};L.pos=openPos(q,L.ask,now);log(`SEÑAL: ${p.reds} rojas → verde. LONG a ${f2(L.ask)} · nocional ${f2(p.mar*p.lev)} USDC`)}
+ showState(p)}
+function showState(p){const el=$('state');
+ if(!L.ti){el.textContent='Parado.';return}
+ if(!L.pos){el.innerHTML=`Vigilando velas. Esperando ${p.reds} roja${p.reds>1?'s':''} seguida${p.reds>1?'s':''} y después una verde.`;return}
+ const q={...p,slip:0},v=val(L.pos,q,L.bid),pn=v-p.mar-L.pos.feeIn,sv=stopV(L.pos,q);
+ el.innerHTML=`<b>Posición abierta</b> desde ${new Date(L.pos.t).toLocaleTimeString('es-ES')} · entrada ${f2(L.pos.e)}<br>Valor ${f2(v)} · máximo ${f2(L.pos.peak)} · cierra si baja a ${f2(sv)} (precio ${f2(pxAt(L.pos,q,sv))})<br>Resultado actual: <span class="${cl(pn)}">${sg(pn)} USDC</span>`}
+async function startLive(){const p=P();save();if(L.bal==null){L.bal=p.cap;saveBal()}showBal();
+ if(L.bal<p.mar){log('Saldo insuficiente. Pulsa Reiniciar saldo.');return}
+ L.last=0;$('go').disabled=true;$('stop').disabled=false;log(`Arranca con ${f2(L.bal)} USDC · ${p.reds} rojas · stop ${f2(p.s0*100)}% · trailing ${f2(p.tr*100)}%`);
+ try{if(navigator.wakeLock)L.wl=await navigator.wakeLock.request('screen')}catch(e){}
+ await pollCandles();L.ti=setInterval(()=>{if(!L.busy){L.busy=true;pollPrice().finally(()=>L.busy=false)}},1000);L.tc=setInterval(pollCandles,5000);showState(p)}
+function stopLive(){clearInterval(L.ti);clearInterval(L.tc);L.ti=L.tc=null;$('go').disabled=false;$('stop').disabled=true;try{L.wl&&L.wl.release()}catch(e){}
+ if(L.pos)log('Parado con posición abierta (sigue contando al rearrancar).');else log('Parado.');showState(P())}
+$('go').addEventListener('click',startLive);$('stop').addEventListener('click',stopLive);
+$('reset').addEventListener('click',()=>{if(L.ti)stopLive();L.pos=null;L.bal=P().cap;saveBal();showBal();log('Saldo reiniciado a '+f2(L.bal));showState(P())});
+
+$('tBt').addEventListener('click',()=>{$('tBt').classList.add('on');$('tLv').classList.remove('on');$('vBt').classList.remove('hide');$('vLv').classList.add('hide')});
+$('tLv').addEventListener('click',()=>{$('tLv').classList.add('on');$('tBt').classList.remove('on');$('vLv').classList.remove('hide');$('vBt').classList.add('hide')});
+window.__bt={backtest,signal};
+}
+</script>
+</body></html>
